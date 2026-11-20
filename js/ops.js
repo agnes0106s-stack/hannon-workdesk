@@ -185,7 +185,7 @@ export const choiceOps = {
     const existing = doc.notes[args.id];
     // 메모는 프로젝트에 묶지 않는다. 카테고리는 사용자가 직접 적는다('' = 분류 없음).
     const category = args.category ?? existing?.category ?? '';
-    if (typeof category !== 'string' || category.trim().length > 40) throw new ValidationError('카테고리는 40자까지 적을 수 있어요.');
+    if (typeof category !== 'string' || category.trim().length > 100) throw new ValidationError('카테고리는 100자까지 적을 수 있어요.');
     const project = 'inbox';
     const archived = args.archived ?? existing?.archived ?? false;
     if (existing && existing.revision !== args.baseRevision && existing.body !== body) {

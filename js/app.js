@@ -8,7 +8,7 @@ import './reminders.js';
 import { Recorder, UploadStore, uploadRecording, describe, newUploadId, isIOS, pickType, sniffAudio } from './recorder.js';
 
 const MOCK = new URLSearchParams(location.search).get('mock') === '1';
-const BUILD = '31';  // version.js 와 같게 올린다.
+const BUILD = '32';  // version.js 와 같게 올린다.
 // 새 버전이 올라왔으면 화면으로 돌아올 때 스스로 다시 연다(아이폰 앱은 껐다 켜기 전까지 같은 화면을 계속 들고 있다).
 // 녹음·입력·올리는 중에는 미룬다.
 let versionCheckedAt = 0;
@@ -683,7 +683,7 @@ function renderSearch(c) {
   const choices = store.choices(), q = state.query;
   const groups = [
     ['할 일', 'check', store.tasks().filter(t => matches(t.title, t.basis)).map(t => ({ title: t.title, meta: projectOf(t.project).name, go: () => navigate(taskState(choices, t.id) === 'done' ? 'done' : 'tasks') }))],
-    ['메모', 'note', Object.values(choices.notes).filter(n => matches(n.title, n.body, n.category)).map(n => ({ title: n.title || '새 메모', meta: n.category || '', go: async () => { await navigate('notes'); selectNote(n); } }))],
+    ['메모', 'note', Object.values(choices.notes).filter(n => matches(n.title, n.body, n.category)).map(n => ({ title: n.title || '새 메모', meta: catLabel(n.category), go: async () => { await navigate('notes'); selectNote(n); } }))],
     ['회의', 'mic', store.meetings().filter(m => matches(m.title, m.notes, m.transcript)).map(m => ({ title: m.title || '제목 없음', meta: m.date || '', go: () => { state.meetingId = m.id; navigate('meetings'); } }))],
     ['AI 대화', 'chat', activities().filter(a => matches(a.title, a.request, a.answer)).map(a => ({ title: a.title, meta: projectOf(a.project).name, go: () => showActivity(a) }))],
     ['결과물', 'document', allFiles().filter(f => matches(f.title, f.name, f.location)).map(f => ({ title: f.title || f.name, meta: projectOf(f.project).name, go: null }))]
@@ -909,7 +909,7 @@ function noteChanged() {
   const n = state.note;
   n.title = $('#note-title').value;
   n.body = $('#note-body').value;
-  n.category = $('#note-category').value.trim();
+  n.category = readNoteCategory();
   n.dirty = true;
   noteStatus('저장 대기…');
   clearTimeout(noteTimer);
@@ -932,32 +932,99 @@ async function selectNote(note) {
   renderNotes($('#content'));
   if (window.matchMedia('(max-width: 650px)').matches) $('.note-editor')?.scrollIntoView({ block: 'start' });
 }
-function noteCategories() {
-  return [...new Set(Object.values(store.choices().notes || {}).map(n => String(n?.category || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
+const CAT_SEP = ' / ', koSort = (a, b) => a.localeCompare(b, 'ko');
+function catParts(c) { return String(c || '').split('/').map(x => x.trim()).filter(Boolean).slice(0, 3); }
+function catJoin(parts) { return parts.map(x => String(x || '').replace(/\//g, '·').trim()).filter(Boolean).join(CAT_SEP); }
+function catLabel(c) { return catParts(c).join(' › '); }
+function inCat(n, sel) { const c = catJoin(catParts(n.category)); return sel === 'all' || (sel === '' ? !c : c === sel || c.startsWith(sel + CAT_SEP)); }
+function noteTree(notes) {
+  const t = new Map();
+  notes.forEach(n => {
+    const [a, b, c] = catParts(n?.category);
+    if (!a) return;
+    if (!t.has(a)) t.set(a, new Map());
+    if (!b) return;
+    const m = t.get(a);
+    if (!m.has(b)) m.set(b, new Set());
+    if (c) m.get(b).add(c);
+  });
+  return t;
 }
-/** 메모 위의 카테고리 칩: 전체 · 사용자가 만든 카테고리 · 분류 없음. */
+/** 큰 카테고리만 세로로 두고, 커서를 올리면(폰은 누르면) 그 아래 중·소가 한 판에 펼쳐진다. */
 function noteCategoryBar(c) {
-  const bar = el('div', 'note-categories');
-  const cats = noteCategories();
+  const box = el('div', 'note-categories');
   const notes = Object.values(store.choices().notes || {}).filter(n => n && !!n.archived === state.archivedNotes);
-  if (!cats.length) { state.noteCategory = 'all'; return bar; }
-  const count = cat => notes.filter(n => (n.category || '') === cat).length;
+  const tree = noteTree(notes), sel = state.noteCategory;
+  if (!tree.size && sel === 'all') return box;
   const pick = cat => async () => { await saveNote(); state.noteCategory = cat; state.note = null; renderNotes(c); };
-  bar.append(button('전체 ' + notes.length, 'filter' + (state.noteCategory === 'all' ? ' active' : ''), pick('all')));
-  cats.forEach(cat => bar.append(button(cat + ' ' + count(cat), 'filter' + (state.noteCategory === cat ? ' active' : ''), pick(cat))));
-  if (count('')) bar.append(button('분류 없음 ' + count(''), 'filter' + (state.noteCategory === '' ? ' active' : ''), pick('')));
-  return bar;
+  const count = cat => notes.filter(n => inCat(n, cat)).length;
+  const row = (label, cat, cls = '', fn = pick(cat)) => {
+    const b = button('', 'note-cat' + cls + (sel === cat ? ' active' : ''), fn);
+    b.append(el('span', 'note-cat-name', label), el('span', 'note-cat-n', String(count(cat))));
+    return b;
+  };
+  const hover = window.matchMedia('(hover: hover)').matches;
+  const fly = el('div', 'note-fly' + (hover ? '' : ' inline'));
+  fly.hidden = true;
+  let timer;
+  const close = () => { fly.hidden = true; box.querySelectorAll('.note-cat.open').forEach(x => x.classList.remove('open')); };
+  const open = (a, b) => {
+    clearTimeout(timer); close(); b.classList.add('open');
+    fly.replaceChildren(row(a + ' 전체 보기', a, ' fly-all'));
+    [...tree.get(a).keys()].sort(koSort).forEach(m => {
+      const g = el('div', 'note-fly-group');
+      g.append(row(m, catJoin([a, m]), ' fly-mid'));
+      [...tree.get(a).get(m)].sort(koSort).forEach(x => g.append(row(x, catJoin([a, m, x]), ' fly-small')));
+      fly.append(g);
+    });
+    if (hover) fly.style.top = b.offsetTop + 'px'; else b.after(fly);
+    fly.hidden = false;
+  };
+  box.append(row('전체', 'all'));
+  [...tree.keys()].sort(koSort).forEach(a => {
+    const sub = tree.get(a).size > 0;
+    let b;
+    if (sub && !hover) b = row(a, a, ' big', () => { if (b.classList.contains('open')) close(); else open(a, b); });
+    else b = row(a, a, ' big');
+    if (catParts(sel)[0] === a && sel !== a) b.classList.add('within');
+    if (sub) {
+      b.append(el('span', 'note-cat-arrow', '›'));
+      if (hover) { b.addEventListener('mouseenter', () => open(a, b)); b.addEventListener('mouseleave', () => { timer = setTimeout(close, 250); }); }
+    }
+    box.append(b);
+  });
+  if (count('')) box.append(row('분류 없음', ''));
+  fly.addEventListener('mouseenter', () => clearTimeout(timer));
+  fly.addEventListener('mouseleave', () => { timer = setTimeout(close, 250); });
+  box.append(fly);
+  if (sel !== 'all' && sel !== '') {
+    const crumb = el('div', 'note-crumb'), p = catParts(sel);
+    crumb.append(button('전체', '', pick('all')));
+    p.forEach((x, i) => crumb.append(el('span', '', '›'), button(x, i === p.length - 1 ? 'current' : '', pick(catJoin(p.slice(0, i + 1))))));
+    box.append(crumb);
+  }
+  return box;
 }
+function readNoteCategory() { return catJoin([0, 1, 2].map(k => $('#note-cat-' + k)?.value || '')); }
 function noteCategoryInput(value) {
-  const wrap = el('label', 'note-category-field'), input = el('input', 'note-category'), list = el('datalist');
-  input.id = 'note-category'; input.value = value; input.maxLength = 40;
-  input.placeholder = '카테고리 (예: 가족, 아이디어)';
-  input.setAttribute('aria-label', '메모 카테고리');
-  list.id = 'note-category-options';
-  noteCategories().forEach(cat => { const o = el('option'); o.value = cat; list.append(o); });
-  input.setAttribute('list', list.id);
-  input.addEventListener('input', noteChanged);
-  wrap.append(input, list);
+  const wrap = el('div', 'note-category-field'), tree = noteTree(Object.values(store.choices().notes || {}));
+  const p = catParts(value), names = ['큰 카테고리', '중', '소'], inputs = [], lists = [];
+  const fill = () => {
+    const v = inputs.map(i => i.value.trim()), m = tree.get(v[0]);
+    const opts = [[...tree.keys()], m ? [...m.keys()] : [], m && m.get(v[1]) ? [...m.get(v[1])] : []];
+    lists.forEach((l, k) => l.replaceChildren(...opts[k].sort(koSort).map(x => { const o = el('option'); o.value = x; return o; })));
+  };
+  names.forEach((name, k) => {
+    const i = el('input', 'note-category'), l = el('datalist');
+    i.id = 'note-cat-' + k; l.id = 'note-cat-opts-' + k; i.setAttribute('list', l.id);
+    i.value = p[k] || ''; i.maxLength = 30; i.placeholder = name;
+    i.setAttribute('aria-label', '메모 ' + name + (k ? ' 카테고리' : ''));
+    i.addEventListener('input', () => { fill(); noteChanged(); });
+    inputs.push(i); lists.push(l);
+    if (k) wrap.append(el('span', 'note-cat-sep', '›'));
+    wrap.append(i, l);
+  });
+  fill();
   return wrap;
 }
 function renderNoteList() {
@@ -966,10 +1033,10 @@ function renderNoteList() {
   $('.note-categories')?.replaceWith(noteCategoryBar($('#content')));
   list.replaceChildren();
   const notes = Object.values(store.choices().notes || {}).filter(n => n && typeof n === 'object');
-  const rows = notes.filter(n => !!n.archived === state.archivedNotes && (state.noteCategory === 'all' || (n.category || '') === state.noteCategory) && matches(n.title, n.body, n.category || '')).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  const rows = notes.filter(n => !!n.archived === state.archivedNotes && inCat(n, state.noteCategory) && matches(n.title, n.body, n.category || '')).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
   rows.forEach(n => {
     const b = button('', 'note-list-item' + (n.id === state.note?.id ? ' active' : ''), () => selectNote(n));
-    b.append(el('strong', '', n.title || '새 메모'), el('p', '', (n.body || '').slice(0, 75) || '내용 없는 메모'), el('span', '', shortDate(n.updatedAt) + (n.category ? ' · ' + n.category : '')));
+    b.append(el('strong', '', n.title || '새 메모'), el('p', '', (n.body || '').slice(0, 75) || '내용 없는 메모'), el('span', '', shortDate(n.updatedAt) + (n.category ? ' · ' + catLabel(n.category) : '')));
     list.append(b);
   });
   if (!rows.length) list.append(el('p', 'small-empty', state.archivedNotes ? '보관한 메모가 없어요.' : '아직 메모가 없어요.'));
@@ -984,7 +1051,7 @@ function refreshNoteEditor() {
   // 편집 중이 아니면 다른 기기에서 바뀐 최신본을 그대로 보여준다.
   Object.assign(n, { title: latest.title, body: latest.body, category: latest.category || '', archived: !!latest.archived, baseRevision: latest.revision });
   title.value = n.title; body.value = n.body;
-  const cat = $('#note-category'); if (cat) cat.value = n.category;
+  catParts(n.category).concat(['', '', '']).slice(0, 3).forEach((x, k) => { const i = $('#note-cat-' + k); if (i) i.value = x; });
   noteStatus('다른 기기에서 바뀐 내용을 불러왔어요');
 }
 function renderNotes(c) {
