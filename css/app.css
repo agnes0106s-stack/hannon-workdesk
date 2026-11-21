@@ -498,3 +498,253 @@ button:focus-visible,a:focus-visible,select:focus-visible,summary:focus-visible{
 .note-category-field{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.note-category-field .note-category{width:118px}.note-cat-sep{color:#a0a8b2}
 @media(max-width:650px){.notes-sidebar{border-radius:10px}.note-category-field{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);width:100%;flex:1 1 100%}.note-category-field .note-category{width:100%;min-width:0;padding:7px 8px}.note-cat{min-height:42px;font-size:13px}}
 @media (prefers-color-scheme:dark){.note-cat.active{background:#2a3644;color:#c9d8ea}.note-cat.big.active,.note-cat.within{color:#c9d8ea}.note-cat.within{background:#20262d}.note-fly{background:var(--paper);border-color:var(--line);box-shadow:0 12px 32px #0008}.note-crumb button{color:var(--accent)}}
+
+/* ==========================================================================
+   한눈 에디토리얼 5안 리디자인 (코발트 블루 포인트 · 수동 라이트/다크 · 여백 중심)
+   ========================================================================== */
+:root,
+html[data-theme="light"] {
+  --paper: #FFFFFF;
+  --desk: #FAFAFC;
+  --ink: #161B26;
+  --muted: #647084;
+  --faint: #8C96A6;
+  --line: #E5E9F0;
+  --line-strong: #CBD3DF;
+  --accent: #1D4ED8;
+  --accent-hover: #1E40AF;
+  --accent-ink: #1D4ED8;
+  --accent-soft: #EEF4FF;
+  --soft: #EEF2F8;
+  --warn-bg: #EEF4FF;
+  --warn: #1D4ED8;
+  --ok: #0E7A58;
+  --ok-bg: #ECF8F3;
+  --danger: #DC2626;
+  --danger-bg: #FEF2F2;
+  --button: #1D4ED8;
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  --paper: #161C28;
+  --desk: #111620;
+  --ink: #E5EAF2;
+  --muted: #8E9BB0;
+  --faint: #67758B;
+  --line: rgba(226, 232, 240, 0.11);
+  --line-strong: rgba(226, 232, 240, 0.22);
+  --accent: #2563EB;
+  --accent-hover: #3B82F6;
+  --accent-ink: #7BB1FF;
+  --accent-soft: rgba(37, 99, 235, 0.17);
+  --soft: #1C2433;
+  --warn-bg: rgba(37, 99, 235, 0.16);
+  --warn: #7BB1FF;
+  --ok: #34D399;
+  --ok-bg: rgba(52, 211, 153, 0.14);
+  --danger: #F87171;
+  --danger-bg: rgba(248, 113, 113, 0.16);
+  --button: #2563EB;
+  color-scheme: dark;
+}
+
+html.font-large body { font-size: 16px; }
+html.font-large .brief-text-line,
+html.font-large .task-title,
+html.font-large .note-body,
+html.font-large .meeting-minutes { font-size: 15.5px; }
+
+html, body { background: var(--desk); color: var(--ink); }
+body { word-break: keep-all; overflow-wrap: break-word; }
+
+.sidebar { background: var(--paper); border-right: 1px solid var(--line); }
+.brand img { border-radius: 9px; box-shadow: 0 2px 6px rgba(15, 23, 42, .12); }
+.nav-item.active { background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; }
+.nav-item.active .nav-count { color: var(--accent-ink); }
+.topbar { background: var(--paper); height: 68px; }
+.top-actions { gap: 8px; }
+.search { background: var(--desk); border: 1px solid var(--line); }
+.search:focus-within { border-color: var(--accent); background: var(--paper); }
+.primary-button { background: var(--accent); color: #FFFFFF; font-weight: 650; }
+.primary-button:hover { background: var(--accent-hover); }
+.secondary-button { border: 1px solid var(--line-strong); color: var(--ink); }
+.theme-toggle.is-on,
+#view-security-btn.is-on { background: var(--accent-soft); border-color: transparent; color: var(--accent-ink); }
+
+.page-heading h1 {
+  font-family: "AppleMyungjo", "NanumMyeongjo", "Pretendard", "Apple SD Gothic Neo", sans-serif;
+  font-size: 28px;
+  letter-spacing: -.6px;
+}
+
+/* 첫 페이지(오늘) 4대 KPI 스트립 + 안 3 여백형 2단 대시보드 */
+.home-kpi-strip {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1.5px solid var(--ink);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+.home-kpi-cell {
+  text-align: left;
+  padding: 15px 16px;
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.home-kpi-cell:first-child { padding-left: 4px; }
+.home-kpi-cell:last-child { border-right: none; }
+.home-kpi-cell:hover { background: var(--soft); }
+.home-kpi-label { font-size: 12px; color: var(--muted); }
+.home-kpi-value { font-size: 23px; font-weight: 750; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--ink); }
+.home-kpi-value.accent { color: var(--accent-ink); }
+.home-kpi-value.ok { color: var(--ok); }
+.home-kpi-sub { font-size: 12px; color: var(--muted); }
+
+.home-brief { gap: 24px 40px; }
+.brief-card {
+  border: 0;
+  border-top: 1.5px solid var(--ink);
+  border-radius: 0;
+  background: transparent;
+  padding: 14px 0 4px;
+}
+.brief-head {
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.brief-head h2 { font-size: 15px; font-weight: 700; }
+.brief-row { padding: 10px 6px; border-bottom: 1px solid var(--line); }
+.brief-row:last-child { border-bottom: none; }
+.brief-task { border-bottom: 1px solid var(--line); }
+.brief-task:last-of-type { border-bottom: none; }
+.brief-task .brief-row { border-bottom: none; }
+.followup-card {
+  border-top: 2px solid var(--accent) !important;
+  background: var(--accent-soft);
+  padding: 16px 18px 12px;
+  border-radius: 10px;
+}
+.routine-count { background: var(--accent-soft); color: var(--accent-ink); }
+.routine-count.clear { background: var(--ok-bg); color: var(--ok); }
+.meeting-ask { background: var(--accent-soft); border-color: var(--line-strong); }
+.meeting-ask-input,
+.meeting-ask-source { background: var(--paper); border-color: var(--line); color: var(--ink); }
+.meeting-ask-q { color: var(--ink); }
+
+.view-menu-wrap { position: relative; }
+.view-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 252px;
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  padding: 12px 14px;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, .2);
+  z-index: 90;
+}
+.view-pop-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.view-pop-row:last-child { border-bottom: none; padding-bottom: 2px; }
+.pop-chip {
+  padding: 5px 11px;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong);
+  background: var(--desk);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.pop-chip.is-on { background: var(--accent-soft); border-color: transparent; color: var(--accent-ink); }
+
+html.privacy-blur .brief-text-line,
+html.privacy-blur .task-title,
+html.privacy-blur .task-detail,
+html.privacy-blur .note-title,
+html.privacy-blur .note-body,
+html.privacy-blur .meeting-minutes,
+html.privacy-blur .meeting-notes,
+html.privacy-blur .meeting-generated-text,
+html.privacy-blur .meeting-transcript-segment p {
+  filter: blur(5px);
+  transition: filter .15s ease;
+}
+html.privacy-blur .brief-text-line:hover,
+html.privacy-blur .task-title:hover,
+html.privacy-blur .task-detail:hover,
+html.privacy-blur .note-title:hover,
+html.privacy-blur .note-body:hover,
+html.privacy-blur .meeting-minutes:hover,
+html.privacy-blur .meeting-notes:hover,
+html.privacy-blur .meeting-generated-text:hover,
+html.privacy-blur .meeting-transcript-segment:hover p { filter: none; }
+
+.privacy-lock-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: rgba(11, 16, 26, .92);
+  backdrop-filter: blur(12px);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.privacy-lock-card {
+  width: min(370px, 100%);
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  padding: 30px 26px;
+  text-align: center;
+}
+.privacy-lock-icon { width: 56px; height: 56px; border-radius: 14px; margin: 0 auto 14px; display: block; }
+.privacy-lock-card h2 { font-family: "AppleMyungjo", "NanumMyeongjo", sans-serif; font-size: 21px; margin: 0 0 6px; }
+.privacy-lock-card p { font-size: 13px; color: var(--muted); margin: 0 0 16px; }
+.privacy-lock-input {
+  width: 100%;
+  padding: 11px 12px;
+  font-size: 18px;
+  text-align: center;
+  letter-spacing: .32em;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--desk);
+  color: var(--ink);
+  margin-bottom: 10px;
+}
+.privacy-lock-error { color: var(--danger) !important; font-size: 12.5px !important; margin: 0 0 10px !important; }
+.privacy-unlock-btn { width: 100%; min-height: 42px; }
+
+html[data-theme="dark"] .note-cat.active,
+html[data-theme="dark"] .note-cat.big.active,
+html[data-theme="dark"] .note-cat.within { background: var(--accent-soft); color: var(--accent-ink); }
+html[data-theme="dark"] .note-fly { background: var(--paper); border-color: var(--line-strong); box-shadow: 0 12px 32px rgba(0, 0, 0, .5); }
+html[data-theme="dark"] .note-crumb button { color: var(--accent-ink); }
+
+@media (max-width: 900px) {
+  .home-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-kpi-cell:nth-child(2) { border-right: none; }
+  .home-kpi-cell:nth-child(1),
+  .home-kpi-cell:nth-child(2) { border-bottom: 1px solid var(--line); }
+  .home-kpi-cell:nth-child(3) { padding-left: 4px; }
+}
+@media (max-width: 650px) {
+  .top-actions { flex-wrap: wrap; gap: 6px; }
+  .search { flex: 1 1 100%; order: 1; }
+  .theme-toggle, #view-security-btn, #sync-now, #record-open { order: 2; }
+  .view-popover { right: auto; left: 0; }
+}

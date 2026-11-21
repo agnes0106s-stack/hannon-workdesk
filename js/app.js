@@ -8,7 +8,7 @@ import './reminders.js';
 import { Recorder, UploadStore, uploadRecording, describe, newUploadId, isIOS, pickType, sniffAudio } from './recorder.js';
 
 const MOCK = new URLSearchParams(location.search).get('mock') === '1';
-const BUILD = '32';  // version.js 와 같게 올린다.
+const BUILD = '33';  // version.js 와 같게 올린다.
 // 새 버전이 올라왔으면 화면으로 돌아올 때 스스로 다시 연다(아이폰 앱은 껐다 켜기 전까지 같은 화면을 계속 들고 있다).
 // 녹음·입력·올리는 중에는 미룬다.
 let versionCheckedAt = 0;
@@ -565,6 +565,21 @@ function renderHome(c) {
   meetings.forEach(m => meet.append(briefRow(m.title || '제목 없음', m.date || '', () => { state.meetingId = m.id; navigate('meetings'); })));
   const grid = el('div', 'home-brief');
   const follow = pendingFollowups();
+  const RM = globalThis.HannonReminders, rRows = RM && choices.routines ? RM.routineRows(choices.routines, RM.ymd(new Date())) : [], rLeft = rRows.filter(x => !x.done).length;
+  const inboxCnt = (r.inboxFiles || 0) + (r.inboxChats || 0);
+  const kpi = el('div', 'home-kpi-strip');
+  const kpiCell = (label, val, sub, cls, fn) => {
+    const b = button('', 'home-kpi-cell', fn);
+    b.append(el('span', 'home-kpi-label', label), el('span', 'home-kpi-value' + (cls ? ' ' + cls : ''), val), el('span', 'home-kpi-sub', sub));
+    return b;
+  };
+  kpi.append(
+    kpiCell('남은 할 일', todo.length + '건', todo.length ? '오늘 화면에서 바로 체크' : '모두 끝냈어요', todo.length ? 'accent' : 'ok', () => navigate('tasks')),
+    kpiCell('오늘 루틴', rRows.length ? (rLeft ? rLeft + '건 남음' : '완료') : '미등록', rRows.length ? (rRows.length - rLeft) + '/' + rRows.length + ' 완료' : '매일 루틴 추가 가능', rRows.length && !rLeft ? 'ok' : '', () => navigate('home')),
+    kpiCell('회의 후속 정리', follow.length ? follow.length + '건' : '정리 완료', follow.length ? '할 일과 마감 정하기' : '최근 회의 ' + store.meetings().length + '건', follow.length ? 'accent' : 'ok', () => follow.length ? showFollowup(follow[0]) : navigate('meetings')),
+    kpiCell('분류 대기', inboxCnt + '건', inboxCnt ? '업무 레이더 확인' : '모든 프로젝트 정리됨', inboxCnt ? '' : 'ok', () => navigate('overview'))
+  );
+  grid.append(kpi);
   if (follow.length) {
     const card = briefCard('회의 후속 정리', 'mic');
     card.classList.add('followup-card');
@@ -1820,6 +1835,83 @@ function wire() {
   });
   window.addEventListener('online', () => resumeUploads());
   $('#today').textContent = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' }).format(new Date());
+  initViewSecurity();
+}
+function initViewSecurity() {
+  const root = document.documentElement, tBtn = $('#theme-toggle'), pBtn = $('#view-security-btn'), pop = $('#view-security-popover');
+  const fBtn = $('#font-size-toggle'), mBtn = $('#privacy-toggle'), lBtn = $('#lock-screen-btn'), pinBtn = $('#pin-setup-btn');
+  const lockEl = $('#privacy-lock-overlay'), lockIn = $('#privacy-lock-input'), lockErr = $('#privacy-lock-error'), lockDesc = $('#privacy-lock-desc'), unlockBtn = $('#privacy-unlock-btn');
+  const applyTheme = dark => {
+    root.setAttribute('data-theme', dark ? 'dark' : 'light');
+    if (tBtn) { tBtn.textContent = dark ? '라이트' : '다크'; tBtn.classList.toggle('is-on', dark); tBtn.setAttribute('aria-pressed', String(dark)); }
+    storageSet('hannon.theme', dark ? 'dark' : 'light');
+  };
+  const qp = new URLSearchParams(location.search).get('theme');
+  const savedTheme = storageGet('hannon.theme');
+  applyTheme(qp ? qp === 'dark' : (savedTheme ? savedTheme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches));
+  tBtn?.addEventListener('click', () => applyTheme(root.getAttribute('data-theme') !== 'dark'));
+  const applyFont = big => {
+    root.classList.toggle('font-large', big);
+    if (fBtn) { fBtn.textContent = big ? '크게' : '보통'; fBtn.classList.toggle('is-on', big); fBtn.setAttribute('aria-pressed', String(big)); }
+    storageSet('hannon.fontLarge', big ? '1' : '0');
+  };
+  applyFont(storageGet('hannon.fontLarge') === '1');
+  fBtn?.addEventListener('click', () => applyFont(!root.classList.contains('font-large')));
+  const applyPrivacy = on => {
+    root.classList.toggle('privacy-blur', on);
+    if (mBtn) { mBtn.textContent = on ? '켜짐' : '꺼짐'; mBtn.classList.toggle('is-on', on); mBtn.setAttribute('aria-pressed', String(on)); }
+    storageSet('hannon.privacyBlur', on ? '1' : '0');
+  };
+  applyPrivacy(storageGet('hannon.privacyBlur') === '1');
+  mBtn?.addEventListener('click', () => {
+    const next = !root.classList.contains('privacy-blur');
+    applyPrivacy(next);
+    notify(next ? '민감한 내용을 부드럽게 가렸어요.' : '프라이버시 가림을 껐어요.');
+  });
+  const syncPin = () => {
+    if (!pinBtn) return;
+    const has = !!storageGet('hannon.lockPin');
+    pinBtn.textContent = has ? '설정됨' : '미설정';
+    pinBtn.classList.toggle('is-on', has);
+  };
+  syncPin();
+  pinBtn?.addEventListener('click', () => {
+    const cur = storageGet('hannon.lockPin');
+    const next = prompt(cur ? '새 잠금 PIN 숫자(4~8자리)를 입력하거나, 비우고 확인을 누르면 PIN을 해제해요.' : '화면 잠금에 쓸 숫자 PIN(4~8자리)을 입력하세요.');
+    if (next === null) return;
+    const v = next.trim();
+    if (!v) { storageSet('hannon.lockPin', ''); syncPin(); notify('잠금 PIN을 해제했어요.'); return; }
+    if (!/^\d{4,8}$/.test(v)) { notify('숫자 4~8자리로 입력해 주세요.'); return; }
+    storageSet('hannon.lockPin', v); syncPin(); notify('잠금 PIN을 저장했어요.');
+  });
+  const closePop = () => { if (pop) pop.hidden = true; pBtn?.classList.remove('is-on'); pBtn?.setAttribute('aria-expanded', 'false'); };
+  pBtn?.addEventListener('click', e => {
+    e.stopPropagation();
+    if (!pop) return;
+    const open = pop.hidden;
+    pop.hidden = !open;
+    pBtn.classList.toggle('is-on', open);
+    pBtn.setAttribute('aria-expanded', String(open));
+  });
+  document.addEventListener('click', e => { if (pop && !pop.hidden && !pop.contains(e.target) && e.target !== pBtn) closePop(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && pop && !pop.hidden) closePop(); });
+  const openLock = () => {
+    closePop();
+    if (!lockEl) return;
+    const pin = storageGet('hannon.lockPin');
+    lockIn.hidden = !pin; lockIn.value = ''; lockErr.hidden = true;
+    lockDesc.textContent = pin ? '설정해 둔 PIN을 입력하면 바로 열려요.' : '화면을 안전하게 가려두었어요. 아래 버튼을 누르면 바로 돌아가요.';
+    lockEl.hidden = false;
+    if (pin) lockIn.focus(); else unlockBtn.focus();
+  };
+  const tryUnlock = () => {
+    const pin = storageGet('hannon.lockPin');
+    if (!pin || lockIn.value === pin) { lockEl.hidden = true; lockIn.value = ''; lockErr.hidden = true; return; }
+    lockErr.textContent = 'PIN이 맞지 않아요. 다시 확인해 주세요.'; lockErr.hidden = false; lockIn.select();
+  };
+  lBtn?.addEventListener('click', openLock);
+  unlockBtn?.addEventListener('click', tryUnlock);
+  lockIn?.addEventListener('keydown', e => { if (e.key === 'Enter') tryUnlock(); });
 }
 async function startApp() {
   store = new DataStore(dbx, {
