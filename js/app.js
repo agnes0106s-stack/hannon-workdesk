@@ -8,7 +8,7 @@ import './reminders.js';
 import { Recorder, UploadStore, uploadRecording, describe, newUploadId, isIOS, pickType, sniffAudio } from './recorder.js';
 
 const MOCK = new URLSearchParams(location.search).get('mock') === '1';
-const BUILD = '33';  // version.js 와 같게 올린다.
+const BUILD = '34';  // version.js 와 같게 올린다.
 // 새 버전이 올라왔으면 화면으로 돌아올 때 스스로 다시 연다(아이폰 앱은 껐다 켜기 전까지 같은 화면을 계속 들고 있다).
 // 녹음·입력·올리는 중에는 미룬다.
 let versionCheckedAt = 0;
@@ -540,6 +540,7 @@ function renderHome(c) {
   const index = store.index(), choices = store.choices(), r = index?.radar || {};
   const todo = store.tasks().filter(t => taskState(choices, t.id) === 'pending');
   const first = briefCard('먼저 할 일', 'check', button('모두 보기', 'text-button', () => navigate('tasks')));
+  first.classList.add('tasks-card');
   if (!todo.length) first.append(el('p', 'small-empty', '남은 할 일이 없어요.'));
   todo.slice(0, 5).forEach((t, i) => {
     const due = choices.reminders?.[t.id]?.due, meta = [t.project && t.project !== 'inbox' ? projectOf(t.project).name : '', due ? '마감 ' + due.slice(5).replace('-', '/') : ''].filter(Boolean).join(' · ');
@@ -551,6 +552,7 @@ function renderHome(c) {
     first.append(line);
   });
   const radar = briefCard('업무 레이더', 'radar');
+  radar.classList.add('radar-card');
   let warned = 0;
   (r.staleProjects || []).forEach(x => { warned++; radar.append(briefRow('⚠ ' + x.name + (x.days == null ? ' · 대화 기록 없음' : ' · ' + x.days + '일째 손 안 댐'), '할 일 ' + x.openTasks + '개', () => { state.project = x.project; navigate('tasks'); })); });
   (r.oldTasks || []).forEach(x => { warned++; radar.append(briefRow('⏳ ' + x.title, x.days + '일 전', () => navigate('tasks'))); });
@@ -561,6 +563,7 @@ function renderHome(c) {
   finals.slice(0, 5).forEach(f => fin.append(briefRow(f.title || f.name, projectOf(f.project).name)));
   const meetings = store.meetings().sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 3);
   const meet = briefCard('최근 회의', 'mic', button('회의록', 'text-button', () => navigate('meetings')));
+  meet.classList.add('meet-card');
   if (!meetings.length) meet.append(el('p', 'small-empty', '아직 회의가 없어요.'));
   meetings.forEach(m => meet.append(briefRow(m.title || '제목 없음', m.date || '', () => { state.meetingId = m.id; navigate('meetings'); })));
   const grid = el('div', 'home-brief');
@@ -574,10 +577,10 @@ function renderHome(c) {
     return b;
   };
   kpi.append(
-    kpiCell('남은 할 일', todo.length + '건', todo.length ? '오늘 화면에서 바로 체크' : '모두 끝냈어요', todo.length ? 'accent' : 'ok', () => navigate('tasks')),
-    kpiCell('오늘 루틴', rRows.length ? (rLeft ? rLeft + '건 남음' : '완료') : '미등록', rRows.length ? (rRows.length - rLeft) + '/' + rRows.length + ' 완료' : '매일 루틴 추가 가능', rRows.length && !rLeft ? 'ok' : '', () => navigate('home')),
-    kpiCell('회의 후속 정리', follow.length ? follow.length + '건' : '정리 완료', follow.length ? '할 일과 마감 정하기' : '최근 회의 ' + store.meetings().length + '건', follow.length ? 'accent' : 'ok', () => follow.length ? showFollowup(follow[0]) : navigate('meetings')),
-    kpiCell('분류 대기', inboxCnt + '건', inboxCnt ? '업무 레이더 확인' : '모든 프로젝트 정리됨', inboxCnt ? '' : 'ok', () => navigate('overview'))
+    kpiCell('남은 할 일', todo.length + '건', todo.length ? '오늘 화면에서 바로 체크' : '모두 끝냈어요', todo.length ? 'accent' : 'mint', () => navigate('tasks')),
+    kpiCell('오늘 루틴', rRows.length ? (rLeft ? rLeft + '건 남음' : '완료') : '미등록', rRows.length ? (rRows.length - rLeft) + '/' + rRows.length + ' 완료' : '매일 루틴 추가 가능', 'mint', () => navigate('home')),
+    kpiCell('회의 후속 정리', follow.length ? follow.length + '건' : '정리 완료', follow.length ? '할 일과 마감 정하기' : '최근 회의 ' + store.meetings().length + '건', follow.length ? 'violet' : 'mint', () => follow.length ? showFollowup(follow[0]) : navigate('meetings')),
+    kpiCell('분류 대기', inboxCnt + '건', inboxCnt ? '업무 레이더 확인' : '모든 프로젝트 정리됨', inboxCnt ? 'coral' : 'mint', () => navigate('overview'))
   );
   grid.append(kpi);
   if (follow.length) {
