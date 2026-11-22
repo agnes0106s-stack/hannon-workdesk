@@ -765,3 +765,9 @@ html[data-theme="dark"] .note-crumb button { color: var(--accent-ink); }
   .theme-toggle, #view-security-btn, #sync-now, #record-open { order: 2; }
   .view-popover { right: auto; left: 0; }
 }
+@media (max-width: 650px) {
+  .topbar { height: auto; min-height: 0; padding: 10px 12px; position: relative; }
+  .top-actions { width: 100%; align-items: center; }
+  .view-menu-wrap { order: 2; position: relative; }
+  #record-open { margin-left: auto; }
+}
