@@ -8,7 +8,7 @@ import './reminders.js';
 import { Recorder, UploadStore, uploadRecording, describe, newUploadId, isIOS, pickType, sniffAudio } from './recorder.js';
 
 const MOCK = new URLSearchParams(location.search).get('mock') === '1';
-const BUILD = '36';  // version.js 와 같게 올린다.
+const BUILD = '37';  // version.js 와 같게 올린다.
 // 새 버전이 올라왔으면 화면으로 돌아올 때 스스로 다시 연다(아이폰 앱은 껐다 켜기 전까지 같은 화면을 계속 들고 있다).
 // 녹음·입력·올리는 중에는 미룬다.
 let versionCheckedAt = 0;
@@ -1132,6 +1132,24 @@ function renderNotes(c) {
 }
 
 // ---------- 회의록 ----------
+// 녹음 시각: 녹음마다 startedAt·endedAt·durationSec(맥이 원음에서 읽어 채움).
+function recSpan(m) {
+  const rs = (m?.recordings || []).filter(r => r.startedAt && r.endedAt);
+  if (!rs.length) return null;
+  return { s: new Date(rs.map(r => r.startedAt).sort()[0]), e: new Date(rs.map(r => r.endedAt).sort().pop()), sec: rs.reduce((a, r) => a + (r.durationSec || 0), 0), n: rs.length };
+}
+const hm = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+function durLabel(sec) { const m = Math.round(sec / 60); return m >= 60 ? Math.floor(m / 60) + '시간' + (m % 60 ? ' ' + (m % 60) + '분' : '') : Math.max(1, m) + '분'; }
+function spanLabel(m) { const x = recSpan(m); return x ? ' · ' + hm(x.s) + '–' + hm(x.e) + ' (' + durLabel(x.sec) + ')' : ''; }
+// 회의록 첫머리(회의일 줄 바로 아래)에 녹음 시간·총 길이를 넣는다. 이미 있으면 그대로.
+function withLength(text, m) {
+  const x = recSpan(m);
+  if (!x || /^⏱/m.test(text)) return text;
+  const line = '⏱ 녹음: ' + hm(x.s) + ' ~ ' + hm(x.e) + ' · 총 ' + durLabel(x.sec) + (x.n > 1 ? ' (녹음 ' + x.n + '개)' : '');
+  const ls = String(text).split('\n'), i = ls.findIndex(l => /^(📅|회의일)/.test(l.trim()));
+  ls.splice(i >= 0 ? i + 1 : Math.min(1, ls.length), 0, line);
+  return ls.join('\n');
+}
 let meetingTimer = null;
 function meetingStateLabel(m) {
   const proc = store.processing(m.id)?.processing;
@@ -1241,7 +1259,7 @@ async function renderMeetingList() {
   if (!meetings.length) list.append(el('p', 'meeting-list-empty', store.loaded ? '아직 회의가 없어요. ‘새 녹음’으로 시작해보세요.' : '불러오는 중이에요.'));
   for (const m of meetings) {
     const b = button('', 'meeting-list-item' + (m.id === state.meetingId ? ' active' : ''), () => selectMeeting(m.id));
-    b.append(el('strong', '', m.title || '제목 없는 회의'), el('span', 'meeting-list-meta', (m.date || '') + ' · ' + (regionName(m.region) || '분류 없음')), el('span', 'meeting-list-state', meetingStateLabel(m)));
+    b.append(el('strong', '', m.title || '제목 없는 회의'), el('span', 'meeting-list-meta', (m.date || '') + spanLabel(m) + ' · ' + (regionName(m.region) || '분류 없음')), el('span', 'meeting-list-state', meetingStateLabel(m)));
     list.append(b);
   }
 }
@@ -1480,7 +1498,7 @@ function renderMinutes(text) {
     if(/^━{4,}/.test(line)){list=null;box.append(el('hr','meeting-minutes-rule'));continue;}
     if((m=line.match(/^【(.+)】$/))){list=null;box.append(el('h4','meeting-minutes-section',m[1]));continue;}
     if(/^📋/.test(line)){list=null;box.append(el('h3','',line.replace(/^📋\s*/,'')));continue;}
-    if(/^📅/.test(line)){list=null;box.append(el('p','meeting-minutes-date',line.replace(/^📅\s*/,'')));continue;}
+    if(/^(📅|⏱)/.test(line)){list=null;box.append(el('p','meeting-minutes-date',line.replace(/^(📅|⏱️?)\s*/u,'')));continue;}
     if((m=line.match(/^■\s*(.*)$/))){list=null;box.append(el('h5','',m[1]));continue;}
     if(/^(✅|🔸|📌)/.test(line)){list=null;box.append(el('p','meeting-minutes-flag '+(line.startsWith('✅')?'ok':line.startsWith('🔸')?'open':'pin'),line));continue;}
     if((m=line.match(/^▪️?\s*(.*)$/))){list=null;box.append(el('p','meeting-minutes-owner',m[1]));continue;}
@@ -1518,10 +1536,10 @@ function renderProcessing() {
     let lists = box;
     if (minutes) {
       const copy = button('회의록 복사', 'secondary-button meeting-copy', async () => {
-        try { await navigator.clipboard.writeText(tidyMinutes(minutes).replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,4}\s+/gm, '')); notify('회의록을 복사했어요.'); }
+        try { await navigator.clipboard.writeText(tidyMinutes(withLength(minutes, m)).replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,4}\s+/gm, '')); notify('회의록을 복사했어요.'); }
         catch { notify('복사하지 못했어요.'); }
       });
-      box.append(copy, renderMinutes(tidyMinutes(minutes)));
+      box.append(copy, renderMinutes(tidyMinutes(withLength(minutes, m))));
       lists = el('details', 'meeting-summary-evidence'); lists.append(el('summary', '', '결정·할 일 목록'));
       box.append(lists);
     } else box.append(el('p', 'meeting-generated-text', r.summary));

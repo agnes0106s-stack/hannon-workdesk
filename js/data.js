@@ -65,12 +65,13 @@ export class DataStore {
   meeting(id) { return this.queue.view(meetingPath(id), this.get(meetingPath(id))); }
   processing(id) { return this.get(processingPath(id)); }
   meetings() {
+    const startKey = m => String((m.recordings || []).map(r => r.startedAt).filter(Boolean).sort()[0] || m.recordedAt || m.updatedAt || '');
     const out = [];
     for (const [path] of this.docs) {
       const m = MEETING_FILE.exec(path);
       if (m && m[2] === 'meeting') { const doc = this.meeting(m[1]); if (doc && !doc.deletedAt) out.push(doc); }  // deletedAt: meeting_store 삭제 표시
     }
-    return out.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.recordedAt || b.updatedAt || '').localeCompare(String(a.recordedAt || a.updatedAt || '')));  // 같은 날은 녹음 순서
+    return out.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || startKey(b).localeCompare(startKey(a)));  // 같은 날은 녹음 시작 순서
   }
   audioPaths(id) { return [...(this.audio.get(id) || [])]; }
   inbox() {
