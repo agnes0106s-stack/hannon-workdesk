@@ -70,7 +70,7 @@ export class DataStore {
       const m = MEETING_FILE.exec(path);
       if (m && m[2] === 'meeting') { const doc = this.meeting(m[1]); if (doc && !doc.deletedAt) out.push(doc); }  // deletedAt: meeting_store 삭제 표시
     }
-    return out.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+    return out.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.recordedAt || b.updatedAt || '').localeCompare(String(a.recordedAt || a.updatedAt || '')));  // 같은 날은 녹음 순서
   }
   audioPaths(id) { return [...(this.audio.get(id) || [])]; }
   inbox() {
