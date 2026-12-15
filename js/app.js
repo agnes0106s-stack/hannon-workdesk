@@ -8,7 +8,7 @@ import './reminders.js';
 import { Recorder, UploadStore, uploadRecording, describe, newUploadId, isIOS, pickType, sniffAudio } from './recorder.js';
 
 const MOCK = new URLSearchParams(location.search).get('mock') === '1';
-const BUILD = '38';  // version.js 와 같게 올린다.
+const BUILD = '39';  // version.js 와 같게 올린다.
 // 새 버전이 올라왔으면 화면으로 돌아올 때 스스로 다시 연다(아이폰 앱은 껐다 켜기 전까지 같은 화면을 계속 들고 있다).
 // 녹음·입력·올리는 중에는 미룬다.
 let versionCheckedAt = 0;
@@ -1100,7 +1100,14 @@ function renderNotes(c) {
   const status = el('span', 'save-status', n.dirty ? '저장 대기…' : n.isNew ? '새 메모' : '자동 저장됨');
   status.id = 'note-save-status';
   status.setAttribute('role', 'status');
-  controls.append(back, select, status, button('저장', 'text-button', () => { if (state.note) state.note.dirty = true; saveNote(); }));
+  const copyBtn = button('📋 복사', 'text-button', async () => {
+    const t = (document.getElementById('note-title')?.value || '').trim(), b = (document.getElementById('note-body')?.value || '').trim();
+    const text = t && b ? t + '\n\n' + b : t || b;
+    if (!text) { notify('복사할 내용이 없어요.'); return; }
+    try { await navigator.clipboard.writeText(text); notify('제목과 내용을 복사했어요.'); }
+    catch { notify('복사하지 못했어요. 글을 길게 눌러 직접 복사해주세요.'); }
+  });
+  controls.append(back, select, status, copyBtn, button('저장', 'text-button', () => { if (state.note) state.note.dirty = true; saveNote(); }));
   const title = el('input', 'note-title');
   title.id = 'note-title'; title.placeholder = '메모 제목'; title.maxLength = 200; title.value = n.title;
   title.setAttribute('aria-label', '메모 제목');
@@ -1111,13 +1118,6 @@ function renderNotes(c) {
   body.addEventListener('input', noteChanged);
   const actions = el('div', 'note-actions');
   actions.append(
-    button('메모 복사', 'secondary-button', async () => {
-      const t = title.value.trim(), b = body.value.trim();
-      const text = t && b ? t + '\n\n' + b : t || b;
-      if (!text) { notify('복사할 내용이 없어요.'); return; }
-      try { await navigator.clipboard.writeText(text); notify('제목과 내용을 복사했어요.'); }
-      catch { notify('복사하지 못했어요. 글을 길게 눌러 직접 복사해주세요.'); }
-    }),
     button('할 일로 추가', 'secondary-button', async () => {
       await saveNote();
       const t = (n.title || n.body.split('\n')[0] || '').trim();
