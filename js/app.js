@@ -8,7 +8,7 @@ import './reminders.js';
 import { Recorder, UploadStore, uploadRecording, describe, newUploadId, isIOS, pickType, sniffAudio } from './recorder.js';
 
 const MOCK = new URLSearchParams(location.search).get('mock') === '1';
-const BUILD = '39';  // version.js 와 같게 올린다.
+const BUILD = '40';  // version.js 와 같게 올린다.
 // 새 버전이 올라왔으면 화면으로 돌아올 때 스스로 다시 연다(아이폰 앱은 껐다 켜기 전까지 같은 화면을 계속 들고 있다).
 // 녹음·입력·올리는 중에는 미룬다.
 let versionCheckedAt = 0;
@@ -119,6 +119,8 @@ function updateChrome() {
     const mark = el('span', 'project-mark');
     mark.style.background = p.color || '#929CA8';
     b.append(mark, el('span', 'project-name', p.name));
+    // Projects made in the last 30 days get a small NEW badge.
+    if (p.createdAt && Date.now() - Date.parse(p.createdAt) < 30 * 864e5) b.append(el('span', 'new-badge', 'NEW'));
     nav.append(b);
   });
   const [title, desc] = VIEWS[state.view];

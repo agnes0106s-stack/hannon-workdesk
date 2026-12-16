@@ -771,3 +771,5 @@ html[data-theme="dark"] .note-crumb button { color: var(--accent-ink); }
   .view-menu-wrap { order: 2; position: relative; }
   #record-open { margin-left: auto; }
 }
+
+.new-badge{margin-left:auto;flex-shrink:0;font-size:9px;font-weight:700;letter-spacing:.4px;color:#fff;background:#C0684F;border-radius:4px;padding:1px 5px;line-height:1.5}
